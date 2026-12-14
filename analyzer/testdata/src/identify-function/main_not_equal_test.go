@@ -23,7 +23,7 @@ func TestSum(t *testing.T) {
 	want := 2
 	got := double(1)
 	if got != want {
-		t.Errorf("got %v, want %v", got, want) // want `Failure messages should include the name of the function that failed`
+		t.Errorf("got %v, want %v", got, want) // want `Failure message does not contain the tested function name: \"double\"`
 	}
 }
 
@@ -33,7 +33,7 @@ func TestSumAndBool(t *testing.T) {
 	want := 2
 	got, _ := sumAndBool(1, 1)
 	if got != want {
-		t.Errorf("got %v, want %v", got, want) // want `Failure messages should include the name of the function that failed`
+		t.Errorf("got %v, want %v", got, want) // want `Failure message does not contain the tested function name: \"sumAndBool\"`
 	}
 }
 
@@ -43,7 +43,7 @@ func TestPrintHelloWorldValueCheck(t *testing.T) {
 	want := 10
 	got, _ := printHelloWorld()
 	if got != want {
-		t.Errorf("got %v, want %v", got, want) // want `Failure messages should include the name of the function that failed`
+		t.Errorf("got %v, want %v", got, want) // want `Failure message does not contain the tested function name: \"printHelloWorld\"`
 	}
 }
 
@@ -52,7 +52,7 @@ func TestPrintHelloWorldErrCheck(t *testing.T) {
 
 	_, err := printHelloWorld()
 	if err != nil {
-		t.Errorf("unexpected err: %v", err) // want `Failure messages should include the name of the function that failed`
+		t.Errorf("unexpected err: %v", err) // want `Failure message does not contain the tested function name: \"printHelloWorld\"`
 	}
 }
 
@@ -62,10 +62,10 @@ func TestPrintHelloWorld(t *testing.T) {
 	want := 10
 	got, err := printHelloWorld()
 	if err != nil {
-		t.Errorf("unexpected err: %v", err) // want `Failure messages should include the name of the function that failed`
+		t.Errorf("unexpected err: %v", err) // want `Failure message does not contain the tested function name: \"printHelloWorld\"`
 	}
 	if got != want {
-		t.Errorf("got %v, want %v", got, want) // want `Failure messages should include the name of the function that failed`
+		t.Errorf("got %v, want %v", got, want) // want `Failure message does not contain the tested function name: \"printHelloWorld\"`
 	}
 
 }

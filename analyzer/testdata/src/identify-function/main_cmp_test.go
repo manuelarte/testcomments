@@ -23,7 +23,7 @@ func TestCmpEqualSum(t *testing.T) {
 	want := 2
 	got := double(1)
 	if !cmp.Equal(got, want) {
-		t.Errorf("got %v, want %v", got, want) // want `Failure messages should include the name of the function that failed`
+		t.Errorf("got %v, want %v", got, want) // want `Failure message does not contain the tested function name: \"double\"`
 	}
 }
 
@@ -45,7 +45,7 @@ func TestTableDrivenCmpEqualSum(t *testing.T) {
 
 			got := double(1)
 			if !cmp.Equal(got, test.want) {
-				t.Errorf("got %v, want %v", got, test.want) // want `Failure messages should include the name of the function that failed`
+				t.Errorf("got %v, want %v", got, test.want) // want `Failure message does not contain the tested function name: \"double\"`
 			}
 		})
 	}
@@ -61,7 +61,7 @@ func TestCmpDiffWrongFormat(t *testing.T) {
 	}
 	got := double(1)
 	if diff := cmp.Diff(got, want); diff != "" {
-		t.Errorf("diff %s", diff) // want `Failure messages should include the name of the function that failed`
+		t.Errorf("diff %s", diff) // want `Failure message does not contain the tested function name: \"double\"`
 	}
 }
 
@@ -87,7 +87,7 @@ func TestTableDrivenCmpDiffWrongFormat(t *testing.T) {
 
 			got := double(1)
 			if diff := cmp.Diff(got, test.want); diff != "" {
-				t.Errorf("diff %s", diff) // want `Failure messages should include the name of the function that failed`
+				t.Errorf("diff %s", diff) // want `Failure message does not contain the tested function name: \"double\"`
 			}
 		})
 	}
@@ -103,6 +103,6 @@ func TestCmpDiffValidFormat(t *testing.T) {
 	}
 	got := double(1)
 	if diff := cmp.Diff(got, want); diff != "" {
-		t.Errorf("diff -got +want:\n%s", diff) // want `Failure messages should include the name of the function that failed`
+		t.Errorf("diff -got +want:\n%s", diff) // want `Failure message does not contain the tested function name: \"double\"`
 	}
 }

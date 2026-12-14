@@ -10,7 +10,7 @@ func TestDivideNotInFailureMessage(t *testing.T) {
 	a, b := 2, 3
 	_, err := divide(a, b)
 	if err != nil {
-		t.Errorf("unexpected error: %v", err) // want `Failure messages should include the name of the function that failed`
+		t.Errorf("unexpected error: %v", err) // want `Failure message does not contain the tested function name: \"divide\"`
 	}
 }
 

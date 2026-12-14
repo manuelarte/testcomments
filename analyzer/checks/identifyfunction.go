@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
@@ -29,11 +30,15 @@ func (c IdentifyFunction) Check(pass *analysis.Pass, testFunc model.TestFunction
 			continue
 		}
 
+		msg := fmt.Sprintf(
+			"Failure message does not contain the tested function name: %q",
+			testBlock.TestedFunc().FunctionName(),
+		)
 		diag := analysis.Diagnostic{
 			Pos:      testBlock.TErrorCallExpr().CallExpr().Pos(),
 			End:      testBlock.TErrorCallExpr().CallExpr().End(),
 			Category: c.category,
-			Message:  "Failure messages should include the name of the function that failed",
+			Message:  msg,
 			URL:      "https://github.com/manuelarte/testcomments/tree/main?tab=readme-ov-file#identify-the-function",
 		}
 		pass.Report(diag)
