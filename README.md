@@ -51,6 +51,22 @@ plugins:
     version: latest
 ```
 
+Configure the equality checks independently in `.golangci.yml`:
+
+```yaml
+linters:
+  settings:
+    custom:
+      testcomments:
+        type: module
+        settings:
+          equality-comparison:
+            reflect: false
+            equal: false
+```
+
+Both checks default to `true` when omitted.
+
 ## 🚀 Features
 
 ### Equality Comparison

@@ -63,6 +63,15 @@ func SettingsFrom(settings any) (Settings, error) {
 
 	s := DefaultSettings()
 
+	if equality, found := casted[EqualityComparisonCheckNamePrefix]; found {
+		parsed, err := parseEqualityComparison(equality)
+		if err != nil {
+			return Settings{}, err
+		}
+
+		s.EqualityComparison = parsed
+	}
+
 	if identifyFunction, okIdentifyFunction := casted[IdentifyTheFunctionCHeck]; okIdentifyFunction {
 		booleanIdentifyFunction, okBooleanIdentifyFunction := identifyFunction.(bool)
 		if !okBooleanIdentifyFunction {
@@ -112,6 +121,35 @@ func SettingsFrom(settings any) (Settings, error) {
 	}
 
 	return s, nil
+}
+
+func parseEqualityComparison(value any) (EqualityComparison, error) {
+	options, ok := value.(map[string]any)
+	if !ok {
+		return EqualityComparison{}, errors.New("invalid equality-comparison settings, expected map[string]any")
+	}
+
+	result := DefaultSettings().EqualityComparison
+
+	if reflectValue, found := options["reflect"]; found {
+		enabled, valid := reflectValue.(bool)
+		if !valid {
+			return EqualityComparison{}, errors.New("invalid equality-comparison.reflect setting, expected bool")
+		}
+
+		result.Reflect = enabled
+	}
+
+	if equalValue, found := options["equal"]; found {
+		enabled, valid := equalValue.(bool)
+		if !valid {
+			return EqualityComparison{}, errors.New("invalid equality-comparison.equal setting, expected bool")
+		}
+
+		result.Equal = enabled
+	}
+
+	return result, nil
 }
 
 func (t TableDrivenFormat) getTableDrivenFormatPredicate() checks.TableDrivenFormatPredicate {
