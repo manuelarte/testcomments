@@ -2,6 +2,7 @@ package model
 
 import (
 	"go/ast"
+	"go/types"
 )
 
 type (
@@ -11,8 +12,7 @@ type (
 	// 2. Have exactly one parameter.
 	// 3. Have that parameter be of type *testing.T.
 	TestFunction struct {
-		// importGroup contains the import important on this test.
-		importGroup ImportGroup
+		typesInfo *types.Info
 
 		// testVar is the name given to the testing.T parameter
 		testVar string
@@ -39,8 +39,8 @@ type (
 )
 
 // NewTestFunction returns a new TestFunction based on the funcDecl.
-func NewTestFunction(importGroup ImportGroup, funcDecl *ast.FuncDecl) (TestFunction, bool) {
-	ok, testVar := isTestFunction(funcDecl)
+func NewTestFunction(info *types.Info, funcDecl *ast.FuncDecl) (TestFunction, bool) {
+	ok, testVar := isTestFunction(info, funcDecl)
 	if !ok {
 		return TestFunction{}, false
 	}
@@ -48,15 +48,11 @@ func NewTestFunction(importGroup ImportGroup, funcDecl *ast.FuncDecl) (TestFunct
 	tbi := newTableDrivenInfo(testVar, funcDecl)
 
 	return TestFunction{
-		importGroup:     importGroup,
+		typesInfo:       info,
 		testVar:         testVar,
 		funcDecl:        funcDecl,
 		tableDrivenInfo: tbi,
 	}, true
-}
-
-func (t TestFunction) ImportGroup() ImportGroup {
-	return t.importGroup
 }
 
 // GetActualTestBlockStmt returns the actual block test logic, if it's not a table-driven test
@@ -104,7 +100,7 @@ func (t TestFunction) TestPartBlocks() []TestPartBlock {
 				prev = stmts[i-2]
 			}
 
-			testBlock, isTestBlock := NewTestPartBlock(t.ImportGroup(), testVar, prev, ifStmt)
+			testBlock, isTestBlock := NewTestPartBlock(t.typesInfo, testVar, prev, ifStmt)
 			if !isTestBlock {
 				continue
 			}

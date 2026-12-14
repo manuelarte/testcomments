@@ -62,7 +62,6 @@ func NewWithSettings(settings Settings) *analysis.Analyzer {
 	}
 }
 
-//nolint:gocognit // refactor later
 func (l *testcomments) run(pass *analysis.Pass) (any, error) {
 	insp, found := pass.ResultOf[inspect.Analyzer].(*inspector.Inspector)
 	if !found {
@@ -71,11 +70,8 @@ func (l *testcomments) run(pass *analysis.Pass) (any, error) {
 	}
 
 	nodeFilter := []ast.Node{
-		(*ast.ImportSpec)(nil),
 		(*ast.FuncDecl)(nil),
 	}
-
-	var importGroup model.ImportGroup
 
 	var (
 		tbfCheck         = checks.NewTableDrivenFormat(l.settings.TableDrivenFormat.getTableDrivenFormatPredicate())
@@ -88,40 +84,39 @@ func (l *testcomments) run(pass *analysis.Pass) (any, error) {
 	insp.Preorder(nodeFilter, func(n ast.Node) {
 		// Only process _test.go files
 		if !strings.HasSuffix(pass.Fset.File(n.Pos()).Name(), "_test.go") {
-			importGroup = model.ImportGroup{}
-
 			return
 		}
 
-		switch node := n.(type) {
-		case *ast.ImportSpec:
-			importGroup = importGroup.NewWithImportSpec(node)
-		case *ast.FuncDecl:
-			if l.settings.EqualityComparison.Equal {
-				if compareFunc, isCompareFunc := model.NewCompareFunction(importGroup, node); isCompareFunc {
-					compareFunction.Check(pass, compareFunc)
+		node, ok := n.(*ast.FuncDecl)
+		if !ok {
+			return
+		}
 
-					return
-				}
-			}
-
-			if testFunc, ok := model.NewTestFunction(importGroup, node); ok {
-				tbfCheck.Check(pass, testFunc)
-
-				if l.settings.EqualityComparison.Reflect {
-					reflectDeepEqual.Check(pass, testFunc)
-				}
-
-				if l.settings.GotBeforeWant {
-					gotBeforeWant.Check(pass, testFunc)
-				}
-
-				if l.settings.IdentifyFunction {
-					identifyFunction.Check(pass, testFunc)
-				}
+		if l.settings.EqualityComparison.Equal {
+			if compareFunc, isCompareFunc := model.NewCompareFunction(pass.TypesInfo, node); isCompareFunc {
+				compareFunction.Check(pass, compareFunc)
 
 				return
 			}
+		}
+
+		testFunc, isTestFunc := model.NewTestFunction(pass.TypesInfo, node)
+		if !isTestFunc {
+			return
+		}
+
+		tbfCheck.Check(pass, testFunc)
+
+		if l.settings.EqualityComparison.Reflect {
+			reflectDeepEqual.Check(pass, testFunc)
+		}
+
+		if l.settings.GotBeforeWant {
+			gotBeforeWant.Check(pass, testFunc)
+		}
+
+		if l.settings.IdentifyFunction {
+			identifyFunction.Check(pass, testFunc)
 		}
 	})
 

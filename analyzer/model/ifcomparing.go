@@ -3,6 +3,9 @@ package model
 import (
 	"go/ast"
 	"go/token"
+	"go/types"
+
+	"github.com/manuelarte/testcomments/analyzer/symbols"
 )
 
 var (
@@ -44,7 +47,7 @@ type (
 
 // NewIfComparingResult creates a new IfComparingResult based on the if condition.
 func NewIfComparingResult(
-	importGroup ImportGroup,
+	info *types.Info,
 	testedFunctionParams []*ast.Ident,
 	ifStmt *ast.IfStmt,
 ) (IfComparing, bool) {
@@ -58,7 +61,7 @@ func NewIfComparingResult(
 
 	if ifStmt.Init == nil {
 		// case got != equal and !reflect.DeepEqual or !cmp.Equal
-		got, want, isValid := getGotWantParams(importGroup, testedFunctionParams, ifStmt.Cond)
+		got, want, isValid := getGotWantParams(info, testedFunctionParams, ifStmt.Cond)
 		if isValid {
 			return ComparingParamsIfStmt{
 				ifStmt: ifStmt,
@@ -80,7 +83,7 @@ func NewIfComparingResult(
 	}
 
 	// Try to handle simple inlined assignment case (e.g., if got := func(); got != want)
-	if isSimpleAssignmentInit(importGroup, ifStmt.Init) {
+	if isSimpleAssignmentInit(info, ifStmt.Init) {
 		assignStmt, _ := ifStmt.Init.(*ast.AssignStmt)
 
 		var inlinedParams []*ast.Ident
@@ -91,7 +94,7 @@ func NewIfComparingResult(
 			}
 		}
 
-		got, want, ok := getGotWantParams(importGroup, inlinedParams, ifStmt.Cond)
+		got, want, ok := getGotWantParams(info, inlinedParams, ifStmt.Cond)
 		if ok {
 			return ComparingParamsIfStmt{
 				ifStmt: ifStmt,
@@ -102,7 +105,7 @@ func NewIfComparingResult(
 	}
 
 	// case cmp.Diff
-	ok := isDiffParamIfStmt(importGroup, ifStmt)
+	ok := isDiffParamIfStmt(info, ifStmt)
 	if !ok {
 		return nil, false
 	}
@@ -133,7 +136,7 @@ func (e BinaryToNil) IfStmt() *ast.IfStmt {
 }
 
 //nolint:gocognit // refactor later
-func isDiffParamIfStmt(importGroup ImportGroup, ifStmt *ast.IfStmt) bool {
+func isDiffParamIfStmt(info *types.Info, ifStmt *ast.IfStmt) bool {
 	var diffParam *ast.Ident
 
 	switch node := ifStmt.Init.(type) {
@@ -160,14 +163,7 @@ func isDiffParamIfStmt(importGroup ImportGroup, ifStmt *ast.IfStmt) bool {
 			return false
 		}
 
-		selectorExpr, ok := callExpr.Fun.(*ast.SelectorExpr)
-		if !ok {
-			return false
-		}
-
-		goCmpImportAlias, _ := importGroup.GoCmpImportName()
-
-		if !isGoCmpDiff(goCmpImportAlias, selectorExpr) {
+		if !symbols.IsPackageFunction(info, callExpr, symbols.GoCmp, "Diff") {
 			return false
 		}
 
@@ -204,7 +200,7 @@ func isDiffParamIfStmt(importGroup ImportGroup, ifStmt *ast.IfStmt) bool {
 
 //nolint:gocognit // refactor later
 func getGotWantParams(
-	importGroup ImportGroup,
+	info *types.Info,
 	testedFunctionParams []*ast.Ident,
 	cond ast.Expr,
 ) (*ast.Ident, ast.Expr, bool) {
@@ -255,15 +251,8 @@ func getGotWantParams(
 		xIdent, isXIdent := isNotBlankIdent(callExpr.Args[0])
 		yIdent, isYIdent := isNotBlankIdent(callExpr.Args[1])
 
-		selectorExpr, ok := callExpr.Fun.(*ast.SelectorExpr)
-		if !ok {
-			return nil, nil, false
-		}
-
-		goCmpImportAlias, _ := importGroup.GoCmpImportName()
-		reflectImportAlias, _ := importGroup.ReflectImportName()
-
-		if !isGoCmpEqual(goCmpImportAlias, selectorExpr) && !isReflectEqual(reflectImportAlias, selectorExpr) {
+		if !symbols.IsPackageFunction(info, callExpr, symbols.GoCmp, "Equal") &&
+			!symbols.IsPackageFunction(info, callExpr, symbols.Reflect, "DeepEqual") {
 			return nil, nil, false
 		}
 
@@ -316,7 +305,7 @@ func getGotFromBinaryErr(params []*ast.Ident, cond ast.Expr) (*ast.Ident, bool) 
 
 // isSimpleAssignmentInit checks if the init statement is a simple assignment
 // (not a cmp.Diff call). For example: got := double(1).
-func isSimpleAssignmentInit(importGroup ImportGroup, init ast.Stmt) bool {
+func isSimpleAssignmentInit(info *types.Info, init ast.Stmt) bool {
 	assignStmt, ok := init.(*ast.AssignStmt)
 	if !ok {
 		return false
@@ -333,22 +322,5 @@ func isSimpleAssignmentInit(importGroup ImportGroup, init ast.Stmt) bool {
 		return true
 	}
 
-	// Check if the call is to cmp.Diff
-	selectorExpr, ok := callExpr.Fun.(*ast.SelectorExpr)
-	if !ok {
-		// Not a selector expression, so it's not cmp.Diff
-		return true
-	}
-
-	// Check if it's specifically cmp.Diff with more than 1 argument
-
-	if goCmpImportName, hasCmpImported := importGroup.GoCmpImportName(); hasCmpImported && len(callExpr.Args) > 1 {
-		ident, isIdent := selectorExpr.X.(*ast.Ident)
-		if isIdent && ident.Name == goCmpImportName && selectorExpr.Sel.Name == "Diff" {
-			// This is a cmp.Diff call, not a simple assignment
-			return false
-		}
-	}
-
-	return true
+	return len(callExpr.Args) <= 1 || !symbols.IsPackageFunction(info, callExpr, symbols.GoCmp, "Diff")
 }

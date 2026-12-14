@@ -2,22 +2,13 @@ package model
 
 import (
 	"go/ast"
+	"go/types"
 	"strings"
+
+	"github.com/manuelarte/testcomments/analyzer/symbols"
 )
 
-// importName returns the import name for a package, either the actual name of the alias.
-func importName(is *ast.ImportSpec) string {
-	if is.Name != nil {
-		return is.Name.Name
-	}
-
-	unquoted := is.Path.Value[1 : len(is.Path.Value)-1]
-	parts := strings.Split(unquoted, "/")
-
-	return parts[len(parts)-1]
-}
-
-func isTestFunction(funcDecl *ast.FuncDecl) (bool, string) {
+func isTestFunction(info *types.Info, funcDecl *ast.FuncDecl) (bool, string) {
 	testPrefix := "Test"
 
 	if !strings.HasPrefix(funcDecl.Name.Name, testPrefix) {
@@ -29,42 +20,11 @@ func isTestFunction(funcDecl *ast.FuncDecl) (bool, string) {
 	}
 
 	param := funcDecl.Type.Params.List[0]
-	if !isTestingTField(param) {
+	if !symbols.IsTestingT(info, param) {
 		return false, ""
 	}
 
 	return true, param.Names[0].Name
-}
-
-// isTestingTField check whether the field is *testing.T.
-func isTestingTField(f *ast.Field) bool {
-	testMethodPackageType := "testing"
-	testMethodStruct := "T"
-
-	starExp, ok := f.Type.(*ast.StarExpr)
-	if !ok {
-		return false
-	}
-
-	selectExpr, isSelector := starExp.X.(*ast.SelectorExpr)
-	if !isSelector {
-		return false
-	}
-
-	if selectExpr.Sel.Name != testMethodStruct {
-		return false
-	}
-
-	s, isIdent := selectExpr.X.(*ast.Ident)
-	if !isIdent {
-		return false
-	}
-
-	if len(f.Names) > 0 {
-		return s.Name == testMethodPackageType
-	}
-
-	return false
 }
 
 func isMapOrSliceCompositeLit(expr ast.Expr) *ast.CompositeLit {
@@ -91,46 +51,4 @@ func isNotBlankIdent(expr ast.Expr) (*ast.Ident, bool) {
 	}
 
 	return ident, true
-}
-
-func isGoCmpDiff(goCmpImportAlias string, se *ast.SelectorExpr) bool {
-	if se == nil {
-		return false
-	}
-
-	if ident, ok := se.X.(*ast.Ident); ok {
-		if ident.Name == goCmpImportAlias && se.Sel.Name == "Diff" {
-			return true
-		}
-	}
-
-	return false
-}
-
-func isGoCmpEqual(goCmpImportAlias string, se *ast.SelectorExpr) bool {
-	if se == nil {
-		return false
-	}
-
-	if ident, ok := se.X.(*ast.Ident); ok {
-		if ident.Name == goCmpImportAlias && se.Sel.Name == "Equal" {
-			return true
-		}
-	}
-
-	return false
-}
-
-func isReflectEqual(reflectImportAlias string, se *ast.SelectorExpr) bool {
-	if se == nil {
-		return false
-	}
-
-	if ident, ok := se.X.(*ast.Ident); ok {
-		if ident.Name == reflectImportAlias && se.Sel.Name == "DeepEqual" {
-			return true
-		}
-	}
-
-	return false
 }

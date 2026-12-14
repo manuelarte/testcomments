@@ -9,6 +9,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/manuelarte/testcomments/analyzer/model"
+	"github.com/manuelarte/testcomments/analyzer/symbols"
 )
 
 // IdentifyFunction check that the failure messages in t.Errorf/Fatalf contain the function name.
@@ -26,6 +27,12 @@ func NewIdentifyFunction() IdentifyFunction {
 // Check checks that the failure messages in t.Errorf/Fatalf follow the format expected.
 func (c IdentifyFunction) Check(pass *analysis.Pass, testFunc model.TestFunction) {
 	for _, testBlock := range testFunc.TestPartBlocks() {
+		call := testBlock.TestedFunc().CallExpr()
+		if symbols.IsPackageFunction(pass.TypesInfo, call, symbols.GoCmp, "Equal") ||
+			symbols.IsPackageFunction(pass.TypesInfo, call, symbols.GoCmp, "Diff") {
+			continue
+		}
+
 		if containsFunctionName(testBlock) {
 			continue
 		}

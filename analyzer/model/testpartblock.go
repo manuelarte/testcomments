@@ -2,6 +2,7 @@ package model
 
 import (
 	"go/ast"
+	"go/types"
 )
 
 // TestPartBlock is a struct that holds the typical testing block like:
@@ -11,8 +12,6 @@ import (
 //		  t.Errorf(...)
 //		}
 type TestPartBlock struct {
-	importGroup ImportGroup
-
 	// testedFunc contain the actual call to the function tested.
 	testedFunc TestedCallExpr
 
@@ -24,7 +23,7 @@ type TestPartBlock struct {
 }
 
 func NewTestPartBlock(
-	importGroup ImportGroup,
+	info *types.Info,
 	testVar string,
 	prev ast.Stmt,
 	ifStmt *ast.IfStmt,
@@ -38,7 +37,7 @@ func NewTestPartBlock(
 		}
 	}
 
-	ifComparing, isComparingIfStmt := NewIfComparingResult(importGroup, testedFunc.Params(), ifStmt)
+	ifComparing, isComparingIfStmt := NewIfComparingResult(info, testedFunc.Params(), ifStmt)
 	if !isComparingIfStmt {
 		return TestPartBlock{}, false
 	}
@@ -49,7 +48,6 @@ func NewTestPartBlock(
 	}
 
 	return TestPartBlock{
-		importGroup:    importGroup,
 		testedFunc:     testedFunc,
 		ifComparing:    ifComparing,
 		tErrorCallExpr: teCallExpr,

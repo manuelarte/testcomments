@@ -53,6 +53,9 @@ func TestAnalyzer(t *testing.T) {
 		"special cases": {
 			patterns: "special-cases",
 		},
+		"symbol resolution": {
+			patterns: "symbol-resolution",
+		},
 	}
 
 	for name, test := range testCases {
