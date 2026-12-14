@@ -5,6 +5,8 @@
 
 Go Lint that follows standards described in [TestComments](https://go.dev/wiki/TestComments).
 
+The analyzer resolves package symbols using Go type information, including aliased and dot imports.
+
 ## ⬇️  Getting Started
 
 ### Run it as a standalone linter

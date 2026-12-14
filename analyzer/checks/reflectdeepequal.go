@@ -2,10 +2,12 @@ package checks
 
 import (
 	"go/ast"
+	"go/types"
 
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/manuelarte/testcomments/analyzer/model"
+	"github.com/manuelarte/testcomments/analyzer/symbols"
 )
 
 // ReflectDeepEqual checks that reflect.DeepEqual can be replaced by newer cmp.Equal.
@@ -22,11 +24,6 @@ func NewReflectDeepEqual() ReflectDeepEqual {
 
 //nolint:gocritic // still under development
 func (c ReflectDeepEqual) Check(pass *analysis.Pass, testFunc model.TestFunction) {
-	reflectImportName, ok := testFunc.ImportGroup().ReflectImportName()
-	if !ok {
-		return
-	}
-
 	blStmt := testFunc.GetActualTestBlockStmt()
 
 	var stmts []ast.Stmt
@@ -38,7 +35,7 @@ func (c ReflectDeepEqual) Check(pass *analysis.Pass, testFunc model.TestFunction
 		switch node := stmt.(type) {
 		case *ast.IfStmt:
 			// check reflect.DeepEqual calls
-			diag := c.checkCond(node.Cond, reflectImportName)
+			diag := c.checkCond(node.Cond, pass.TypesInfo)
 			if diag != nil {
 				pass.Report(*diag)
 			}
@@ -46,41 +43,37 @@ func (c ReflectDeepEqual) Check(pass *analysis.Pass, testFunc model.TestFunction
 	}
 }
 
-func (c ReflectDeepEqual) checkCond(cond ast.Expr, reflectImportName string) *analysis.Diagnostic {
+func (c ReflectDeepEqual) checkCond(cond ast.Expr, info *types.Info) *analysis.Diagnostic {
 	switch node := cond.(type) {
 	case *ast.CallExpr:
-		return c.checkCallExpr(node, reflectImportName)
+		return c.checkCallExpr(node, info)
 	case *ast.UnaryExpr:
-		return c.checkUnaryExpr(node, reflectImportName)
+		return c.checkUnaryExpr(node, info)
 	}
 
 	return nil
 }
 
 //nolint:gocritic // still under development
-func (c ReflectDeepEqual) checkUnaryExpr(unary *ast.UnaryExpr, reflectImportName string) *analysis.Diagnostic {
+func (c ReflectDeepEqual) checkUnaryExpr(unary *ast.UnaryExpr, info *types.Info) *analysis.Diagnostic {
 	switch node := unary.X.(type) {
 	case *ast.CallExpr:
 		// check reflect.DeepEqual
-		return c.checkCallExpr(node, reflectImportName)
+		return c.checkCallExpr(node, info)
 	}
 
 	return nil
 }
 
-//nolint:gocritic // still under development
-func (c ReflectDeepEqual) checkCallExpr(call *ast.CallExpr, reflectImportName string) *analysis.Diagnostic {
-	switch node := call.Fun.(type) {
-	case *ast.SelectorExpr:
-		if ident, ok := node.X.(*ast.Ident); ok && ident.Name == reflectImportName && node.Sel.Name == "DeepEqual" {
-			return &analysis.Diagnostic{
-				Pos:      node.Pos(),
-				End:      node.End(),
-				Category: c.category,
-				Message:  "Use cmp.Equal or cmp.Diff for equality comparison",
+func (c ReflectDeepEqual) checkCallExpr(call *ast.CallExpr, info *types.Info) *analysis.Diagnostic {
+	if symbols.IsPackageFunction(info, call, symbols.Reflect, "DeepEqual") {
+		return &analysis.Diagnostic{
+			Pos:      call.Fun.Pos(),
+			End:      call.Fun.End(),
+			Category: c.category,
+			Message:  "Use cmp.Equal or cmp.Diff for equality comparison",
 
-				URL: "https://github.com/manuelarte/testcomments/tree/main?tab=readme-ov-file#equality-comparison-and-diffs",
-			}
+			URL: "https://github.com/manuelarte/testcomments/tree/main?tab=readme-ov-file#equality-comparison-and-diffs",
 		}
 	}
 

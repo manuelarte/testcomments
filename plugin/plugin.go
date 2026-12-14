@@ -38,5 +38,5 @@ func (p testcommentsPlugin) BuildAnalyzers() ([]*analysis.Analyzer, error) {
 }
 
 func (p testcommentsPlugin) GetLoadMode() string {
-	return register.LoadModeSyntax
+	return register.LoadModeTypesInfo
 }

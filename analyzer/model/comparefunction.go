@@ -3,7 +3,10 @@ package model
 import (
 	"go/ast"
 	"go/token"
+	"go/types"
 	"strings"
+
+	"github.com/manuelarte/testcomments/analyzer/symbols"
 )
 
 var (
@@ -47,13 +50,13 @@ type (
 
 // NewCompareFunction returns a new CompareFunction based on the funcDecl.
 // It detects functions that compare two structs by checking the signature.
-func NewCompareFunction(importGroup ImportGroup, funcDecl *ast.FuncDecl) (CompareFunction, bool) {
-	booleanCompareFunction, isBooleanCompareFunction := newBooleanCompareFunction(importGroup, funcDecl)
+func NewCompareFunction(info *types.Info, funcDecl *ast.FuncDecl) (CompareFunction, bool) {
+	booleanCompareFunction, isBooleanCompareFunction := newBooleanCompareFunction(info, funcDecl)
 	if isBooleanCompareFunction {
 		return booleanCompareFunction, true
 	}
 
-	testingsTCompareFunction, isTestingsTCompareFunction := newTestingsTCompareFunction(importGroup, funcDecl)
+	testingsTCompareFunction, isTestingsTCompareFunction := newTestingsTCompareFunction(info, funcDecl)
 	if isTestingsTCompareFunction {
 		return testingsTCompareFunction, true
 	}
@@ -85,7 +88,7 @@ func (t TestingsTCompareFunction) Param2() string {
 	return t.param2
 }
 
-func newBooleanCompareFunction(importGroup ImportGroup, funcDecl *ast.FuncDecl) (BooleanCompareFunction, bool) {
+func newBooleanCompareFunction(info *types.Info, funcDecl *ast.FuncDecl) (BooleanCompareFunction, bool) {
 	if funcDecl.Type.Results == nil {
 		return BooleanCompareFunction{}, false
 	}
@@ -127,7 +130,7 @@ func newBooleanCompareFunction(importGroup ImportGroup, funcDecl *ast.FuncDecl) 
 		return BooleanCompareFunction{}, false
 	}
 
-	if !isComparing(importGroup, funcDecl.Body, param1, param2) {
+	if !isComparing(info, funcDecl.Body, param1, param2) {
 		return BooleanCompareFunction{}, false
 	}
 
@@ -138,7 +141,7 @@ func newBooleanCompareFunction(importGroup ImportGroup, funcDecl *ast.FuncDecl) 
 	}, true
 }
 
-func newTestingsTCompareFunction(importGroup ImportGroup, funcDecl *ast.FuncDecl) (TestingsTCompareFunction, bool) {
+func newTestingsTCompareFunction(info *types.Info, funcDecl *ast.FuncDecl) (TestingsTCompareFunction, bool) {
 	if funcDecl.Type.Results != nil {
 		return TestingsTCompareFunction{}, false
 	}
@@ -149,7 +152,7 @@ func newTestingsTCompareFunction(importGroup ImportGroup, funcDecl *ast.FuncDecl
 	}
 
 	// Check that the first parameter is *testing.T
-	if !isTestingTField(params.List[0]) {
+	if !symbols.IsTestingT(info, params.List[0]) {
 		return TestingsTCompareFunction{}, false
 	}
 
@@ -187,7 +190,7 @@ func newTestingsTCompareFunction(importGroup ImportGroup, funcDecl *ast.FuncDecl
 		return TestingsTCompareFunction{}, false
 	}
 
-	if !isComparing(importGroup, funcDecl.Body, param1, param2) {
+	if !isComparing(info, funcDecl.Body, param1, param2) {
 		return TestingsTCompareFunction{}, false
 	}
 
@@ -199,7 +202,7 @@ func newTestingsTCompareFunction(importGroup ImportGroup, funcDecl *ast.FuncDecl
 }
 
 //nolint:gocognit
-func isComparing(importGroup ImportGroup, block *ast.BlockStmt, param1, param2 string) bool {
+func isComparing(info *types.Info, block *ast.BlockStmt, param1, param2 string) bool {
 	var isLintableComparison, usesCmp bool
 
 	ast.Inspect(block, func(n ast.Node) bool {
@@ -210,24 +213,16 @@ func isComparing(importGroup ImportGroup, block *ast.BlockStmt, param1, param2 s
 
 		switch node := n.(type) {
 		case *ast.CallExpr:
-			se, ok := node.Fun.(*ast.SelectorExpr)
-			if !ok {
-				return true
-			}
-
 			// Check for cmp.Equal or cmp.Diff
-			goCmpImportName, isGoCmpImported := importGroup.GoCmpImportName()
-			if isGoCmpImported {
-				if isGoCmpEqual(goCmpImportName, se) || isGoCmpDiff(goCmpImportName, se) {
-					usesCmp = true
+			if symbols.IsPackageFunction(info, node, symbols.GoCmp, "Equal") ||
+				symbols.IsPackageFunction(info, node, symbols.GoCmp, "Diff") {
+				usesCmp = true
 
-					return false // Stop inspection
-				}
+				return false
 			}
 
 			// Check for reflect.DeepEqual
-			reflectImportName, isReflectImported := importGroup.ReflectImportName()
-			if isReflectImported && isReflectEqual(reflectImportName, se) {
+			if symbols.IsPackageFunction(info, node, symbols.Reflect, "DeepEqual") {
 				if len(node.Args) == 2 {
 					arg1 := astExprToString(node.Args[0])
 

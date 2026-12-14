@@ -2,8 +2,6 @@ package checks
 
 import (
 	"fmt"
-	"go/ast"
-	"go/types"
 	"regexp"
 	"strconv"
 	"strings"
@@ -11,6 +9,7 @@ import (
 	"golang.org/x/tools/go/analysis"
 
 	"github.com/manuelarte/testcomments/analyzer/model"
+	"github.com/manuelarte/testcomments/analyzer/symbols"
 )
 
 // IdentifyFunction check that the failure messages in t.Errorf/Fatalf contain the function name.
@@ -28,7 +27,9 @@ func NewIdentifyFunction() IdentifyFunction {
 // Check checks that the failure messages in t.Errorf/Fatalf follow the format expected.
 func (c IdentifyFunction) Check(pass *analysis.Pass, testFunc model.TestFunction) {
 	for _, testBlock := range testFunc.TestPartBlocks() {
-		if isGoCmpComparison(pass.TypesInfo, testBlock.TestedFunc().CallExpr()) {
+		call := testBlock.TestedFunc().CallExpr()
+		if symbols.IsPackageFunction(pass.TypesInfo, call, symbols.GoCmp, "Equal") ||
+			symbols.IsPackageFunction(pass.TypesInfo, call, symbols.GoCmp, "Diff") {
 			continue
 		}
 
@@ -49,31 +50,6 @@ func (c IdentifyFunction) Check(pass *analysis.Pass, testFunc model.TestFunction
 		}
 		pass.Report(diag)
 	}
-}
-
-func isGoCmpComparison(info *types.Info, call *ast.CallExpr) bool {
-	var ident *ast.Ident
-
-	switch fun := call.Fun.(type) {
-	case *ast.Ident:
-		ident = fun
-	case *ast.SelectorExpr:
-		ident = fun.Sel
-	default:
-		return false
-	}
-
-	fn, ok := info.Uses[ident].(*types.Func)
-	if !ok || fn.Pkg() == nil || fn.Parent() != fn.Pkg().Scope() {
-		return false
-	}
-
-	const cmpPath = "github.com/google/go-cmp/cmp"
-
-	path := fn.Pkg().Path()
-
-	return (path == cmpPath || strings.HasSuffix("/"+path, "/vendor/"+cmpPath)) &&
-		(fn.Name() == "Equal" || fn.Name() == "Diff")
 }
 
 // containsFunctionName returns whether the failure message contains the function name.
