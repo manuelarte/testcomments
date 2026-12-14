@@ -43,7 +43,7 @@ linters:
     - inamedparam  # Not important.
     - ireturn  # No need for this linter here.
     - noinlineerr  # I prefer inline errors.
-    - promlinter # Related to prometheus.
+    - promlinter # Related to Prometheus.
     - rowserrcheck # Related to SQL.
     - spancheck # Related to OpenTelemetry.
     - sqlclosecheck # Related to SQL.
@@ -88,7 +88,7 @@ linters:
     exhaustive:
       check:
         - switch
-        - map
+        - mapliteral
     exhaustruct:
       exclude:
         - ^os/exec.Cmd$

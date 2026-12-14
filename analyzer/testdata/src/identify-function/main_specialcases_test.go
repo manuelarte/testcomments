@@ -31,7 +31,7 @@ func TestGetDuration(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			got := test.period.Duration()
 			if got != test.want {
-				t.Errorf("got %v, want %v", got, test.want) // want `Failure messages should include the name of the function that failed`
+				t.Errorf("got %v, want %v", got, test.want) // want `Failure message does not contain the tested function name: \"test.period.Duration\"`
 			}
 		})
 	}
