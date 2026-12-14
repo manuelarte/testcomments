@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.0.8](https://github.com/manuelarte/testcomments/compare/v0.0.7...v0.0.8) (2026-12-14)
+
+
+### Bug Fixes
+
+* add plugin settings equality comparison ([#80](https://github.com/manuelarte/testcomments/issues/80)) ([1e0d7f7](https://github.com/manuelarte/testcomments/commit/1e0d7f732d68d5ee8af7007260c90c48c580bd1b))
+* not reporting cmp functions as tested functions ([#79](https://github.com/manuelarte/testcomments/issues/79)) ([23afe52](https://github.com/manuelarte/testcomments/commit/23afe52f8b9d556597a3cf084433ef8d2efe9b94))
+
 ## [0.0.6](https://github.com/manuelarte/testcomments/compare/v0.0.5...v0.0.6) (2026-08-28)
 
 
